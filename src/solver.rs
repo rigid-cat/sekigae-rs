@@ -117,6 +117,7 @@ pub fn find_best_seating_with_blocked(
     let soft_scale = 1.0 - randomness;
     const FORCED_WEIGHT: f32 = 1_000_000.0;
     const FORCED_PAIR_WEIGHT: f32 = 100_000_000.0;
+    const AVOID_PAIR_WEIGHT_SCALE: f32 = 0.75;
 
     let mut want_seats = vec![Vec::<(u16, f32)>::new(); total_solver_students];
     for (student_idx, student) in students.iter().enumerate() {
@@ -151,7 +152,7 @@ pub fn find_best_seating_with_blocked(
         for (ids, weight) in [
             (&student.close_to, soft_scale),
             (&student.forced_close_to, FORCED_PAIR_WEIGHT),
-            (&student.avoid, -soft_scale),
+            (&student.avoid, -soft_scale * AVOID_PAIR_WEIGHT_SCALE),
             (&student.forced_avoid, -FORCED_PAIR_WEIGHT),
         ] {
             add_pair_weights(&mut pair_weight_sum, &number_to_idx, a, ids, weight);

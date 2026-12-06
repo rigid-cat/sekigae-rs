@@ -230,13 +230,13 @@ struct StudentProfile {
     targets: Vec<usize>,
     #[serde(default)]
     forced_targets: Vec<usize>,
-    #[serde(default)]
+    #[serde(default, skip_serializing)]
     close_to: Vec<u16>,
-    #[serde(default)]
+    #[serde(default, skip_serializing)]
     forced_close_to: Vec<u16>,
-    #[serde(default)]
+    #[serde(default, skip_serializing)]
     avoid: Vec<u16>,
-    #[serde(default)]
+    #[serde(default, skip_serializing)]
     forced_avoid: Vec<u16>,
 }
 

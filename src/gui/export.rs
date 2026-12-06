@@ -436,4 +436,27 @@ mod tests {
         assert!(!json.contains("avoid"));
         assert!(!json.contains("forced_avoid"));
     }
+
+    #[test]
+    fn students_json_excludes_relation_preferences() {
+        let mut app = SekigaeApp::initial_state();
+        app.students[0] = StudentForm {
+            id: Some(1),
+            last_name: "A".to_string(),
+            first_name: "B".to_string(),
+            close_to: vec![2],
+            forced_close_to: vec![3],
+            avoid: vec![4],
+            forced_avoid: vec![5],
+            ..Default::default()
+        };
+
+        let document = app.build_students_json_document();
+        let json = serde_json::to_string(&document).expect("json");
+
+        assert!(!json.contains("close_to"));
+        assert!(!json.contains("forced_close_to"));
+        assert!(!json.contains("avoid"));
+        assert!(!json.contains("forced_avoid"));
+    }
 }
