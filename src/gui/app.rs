@@ -20,32 +20,39 @@ pub(super) fn install_japanese_fonts(ctx: &egui::Context) {
 }
 
 impl eframe::App for SekigaeApp {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.apply_text_style(ctx);
         self.poll_solver_result(ctx);
 
-        let mut should_fullscreen =
+        let should_fullscreen =
             self.current_stage == UiStage::SolveExport && self.result_fullscreen;
         if should_fullscreen && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.exit_result_fullscreen();
-            should_fullscreen = false;
         }
+
+        let should_fullscreen =
+            self.current_stage == UiStage::SolveExport && self.result_fullscreen;
         ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(should_fullscreen));
 
         // 結果表示中はアニメーションが進行中のため、毎フレーム再描画
         if self.result.is_some() {
             ctx.request_repaint();
         }
+    }
 
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        let should_fullscreen =
+            self.current_stage == UiStage::SolveExport && self.result_fullscreen;
         if should_fullscreen {
-            egui::CentralPanel::default().show(ctx, |ui| {
+            egui::CentralPanel::default().show(ui, |ui| {
                 ui.add_space(8.0);
-                self.render_fullscreen_result_view(ctx, ui);
+                self.render_fullscreen_result_view(&ctx, ui);
             });
             return;
         }
 
-        egui::CentralPanel::default().show(ctx, |ui| {
+        egui::CentralPanel::default().show(ui, |ui| {
             egui::ScrollArea::vertical()
                 .id_salt("main-page-scroll")
                 .auto_shrink([false, false])
@@ -70,7 +77,7 @@ impl eframe::App for SekigaeApp {
                     });
 
                     if reset_all {
-                        self.reset_all(ctx);
+                        self.reset_all(&ctx);
                     }
 
                     ui.separator();
@@ -84,7 +91,7 @@ impl eframe::App for SekigaeApp {
                         UiStage::Setup => self.render_setup_stage(ui),
                         UiStage::Students => self.render_students_stage(ui),
                         UiStage::Targets => self.render_targets_stage(ui),
-                        UiStage::SolveExport => self.render_solve_export_stage(ctx, ui),
+                        UiStage::SolveExport => self.render_solve_export_stage(&ctx, ui),
                     }
                 });
         });

@@ -31,7 +31,7 @@ impl SekigaeApp {
             png_ppi: 144,
             config: AnnealingConfig {
                 seed: 0,
-                budget: DEFAULT_ROWS * DEFAULT_COLS,
+                budget: 0,
                 randomness: 0.0,
             },
             target_edit_mode: TargetEditMode::Soft,
@@ -417,26 +417,25 @@ impl SekigaeApp {
     }
 
     pub(super) fn apply_text_style(&self, ctx: &egui::Context) {
-        let mut style = (*ctx.style()).clone();
         let base: f32 = 18.0;
 
-        for (text_style, size, family) in [
-            (
-                TextStyle::Small,
-                (base - 2.0).max(8.0),
-                FontFamily::Proportional,
-            ),
-            (TextStyle::Body, base, FontFamily::Proportional),
-            (TextStyle::Button, base, FontFamily::Proportional),
-            (TextStyle::Monospace, base, FontFamily::Monospace),
-            (TextStyle::Heading, base + 4.0, FontFamily::Proportional),
-        ] {
-            style
-                .text_styles
-                .insert(text_style, FontId::new(size, family));
-        }
-
-        ctx.set_style(style);
+        ctx.all_styles_mut(|style| {
+            for (text_style, size, family) in [
+                (
+                    TextStyle::Small,
+                    (base - 2.0).max(8.0),
+                    FontFamily::Proportional,
+                ),
+                (TextStyle::Body, base, FontFamily::Proportional),
+                (TextStyle::Button, base, FontFamily::Proportional),
+                (TextStyle::Monospace, base, FontFamily::Monospace),
+                (TextStyle::Heading, base + 4.0, FontFamily::Proportional),
+            ] {
+                style
+                    .text_styles
+                    .insert(text_style, FontId::new(size, family));
+            }
+        });
     }
 
     pub(super) fn sanitize_targets_for_grid(
@@ -636,7 +635,6 @@ impl SekigaeApp {
             return;
         }
 
-        let old_default_budget = old_count;
         let mut new_empty = vec![false; new_rows * new_cols];
 
         for (old_idx, mapped) in old_to_new.iter().enumerate().take(old_count) {
@@ -670,11 +668,6 @@ impl SekigaeApp {
             && idx >= self.students.len()
         {
             self.selected_student = self.students.len().checked_sub(1);
-        }
-
-        // 既定値(座席数)のままなら、グリッド変更時に budget も追従させる。
-        if self.config.budget == old_default_budget {
-            self.config.budget = self.seat_count();
         }
 
         self.mark_dirty();
@@ -1134,9 +1127,6 @@ impl SekigaeApp {
     }
 
     pub(super) fn preset_summary(&self, preset: &TargetPreset) -> String {
-        format!(
-            "{}",
-            self.targets_to_summary(&preset.targets)
-        )
+        format!("{}", self.targets_to_summary(&preset.targets))
     }
 }

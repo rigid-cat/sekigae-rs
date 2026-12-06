@@ -173,8 +173,11 @@ pub fn find_best_seating_with_blocked(
     // is used. Different seeds will cause different internal RNG decisions
     // inside the solver and therefore different seating outputs.
     let mut ilsa = ILSA::new(&problem, config.seed);
+    // sekigae3 stops early when its convergence criterion is met. Give it the
+    // largest possible iteration ceiling when the UI budget is 0 so that the
+    // convergence check, rather than an arbitrary iteration limit, ends the run.
     let budget = if config.budget == 0 {
-        total_solver_students.max(1)
+        usize::MAX
     } else {
         config.budget
     };
