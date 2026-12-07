@@ -4723,8 +4723,8 @@ dependencies = [
 
 [[package]]
 name = "sekigae3"
-version = "0.1.0"
-source = "git+https://github.com/371tti/sekigae3?branch=master#f0523b0c91f37653a44499dfb77eb5014e410bad"
+version = "0.2.0"
+source = "git+https://github.com/371tti/sekigae3?branch=master#f53a2970d4532db8eed86537a268ce2471d5931b"
 dependencies = [
  "getrandom 0.4.3",
  "log",

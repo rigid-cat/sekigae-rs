@@ -27,11 +27,11 @@ impl Target {
 pub struct AnnealingConfig {
     pub seed: u64,
     pub budget: usize,
-    pub randomness: f32,
+    pub randomness: f64,
 }
 
 #[derive(Clone, Debug)]
 pub struct SeatingResult {
     pub layout: Vec<Option<usize>>,
-    pub cost: f32,
+    pub cost: f64,
 }
