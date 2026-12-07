@@ -157,7 +157,7 @@ impl SekigaeApp {
                         ui.add(DragValue::new(&mut self.config.seed).range(0..=u64::MAX));
                         ui.end_row();
 
-                        ui.label("最適化施行回数");
+                        ui.label("最適化施行回数 (0=収束まで)");
                         ui.add(DragValue::new(&mut self.config.budget).range(0..=2_000_000));
                         ui.end_row();
                     });
@@ -469,7 +469,8 @@ impl SekigaeApp {
         }
 
         if pick_students_json {
-            load_students_json = Self::pick_input_path(&mut self.students_json_path, "JSON", &["json"]);
+            load_students_json =
+                Self::pick_input_path(&mut self.students_json_path, "JSON", &["json"]);
         }
 
         if load_students_json {
@@ -945,13 +946,9 @@ impl SekigaeApp {
                             .size(style.text_size)
                         };
                         let button = Button::new(text).fill(if self.empty_seats[idx] {
-                            style
-                                .cell_fill
-                                .unwrap_or(Color32::from_rgb(120, 120, 120))
+                            style.cell_fill.unwrap_or(Color32::from_rgb(120, 120, 120))
                         } else {
-                            style
-                                .cell_fill
-                                .unwrap_or(Color32::from_rgb(220, 220, 220))
+                            style.cell_fill.unwrap_or(Color32::from_rgb(220, 220, 220))
                         });
                         ui.add_sized(style.cell_size, button);
                     }

@@ -13,11 +13,11 @@ impl sekigae3::DistanceFn for CorrectedDistanceFn {
 }
 
 fn add_pair_weights(
-    pair_weight_sum: &mut HashMap<(usize, usize), f32>,
+    pair_weight_sum: &mut HashMap<(usize, usize), f64>,
     number_to_idx: &HashMap<u16, usize>,
     a: usize,
     wanted_ids: &[u16],
-    weight: f32,
+    weight: f64,
 ) {
     for wanted in wanted_ids {
         if let Some(&b) = number_to_idx.get(wanted)
@@ -30,11 +30,11 @@ fn add_pair_weights(
 }
 
 fn add_target_preferences(
-    prefs: &mut HashMap<u16, f32>,
+    prefs: &mut HashMap<u16, f64>,
     targets: &[Target],
     cols: usize,
     seat_id_by_global: &[Option<u16>],
-    weight_for_rank: impl Fn(usize) -> f32,
+    weight_for_rank: impl Fn(usize) -> f64,
 ) {
     for (rank, target) in targets.iter().enumerate() {
         let global_idx = target.r.saturating_mul(cols).saturating_add(target.c);
@@ -115,21 +115,22 @@ pub fn find_best_seating_with_blocked(
     //   then determines layout variation.
     let randomness = config.randomness.clamp(0.0, 1.0);
     let soft_scale = 1.0 - randomness;
-    const FORCED_WEIGHT: f32 = 1_000_000.0;
-    const FORCED_PAIR_WEIGHT: f32 = 100_000_000.0;
+    const FORCED_WEIGHT: f64 = 1_000_000.0;
+    const FORCED_PAIR_WEIGHT: f64 = 100_000_000.0;
+    const AVOID_PAIR_WEIGHT_SCALE: f64 = 0.75;
 
-    let mut want_seats = vec![Vec::<(u16, f32)>::new(); total_solver_students];
+    let mut want_seats = vec![Vec::<(u16, f64)>::new(); total_solver_students];
     for (student_idx, student) in students.iter().enumerate() {
-        let mut prefs: HashMap<u16, f32> = HashMap::new();
+        let mut prefs: HashMap<u16, f64> = HashMap::new();
 
         if soft_scale > 0.0 {
-            let target_len = student.targets.len().max(1) as f32;
+            let target_len = student.targets.len().max(1) as f64;
             add_target_preferences(
                 &mut prefs,
                 &student.targets,
                 cols,
                 &seat_id_by_global,
-                |rank| ((target_len - rank as f32).max(0.1)) * soft_scale,
+                |rank| ((target_len - rank as f64).max(0.1)) * soft_scale,
             );
         }
 
@@ -146,21 +147,21 @@ pub fn find_best_seating_with_blocked(
         want_seats[student_idx] = prefs;
     }
 
-    let mut pair_weight_sum: HashMap<(usize, usize), f32> = HashMap::new();
+    let mut pair_weight_sum: HashMap<(usize, usize), f64> = HashMap::new();
     for (a, student) in students.iter().enumerate() {
         for (ids, weight) in [
             (&student.close_to, soft_scale),
             (&student.forced_close_to, FORCED_PAIR_WEIGHT),
-            (&student.avoid, -soft_scale),
+            (&student.avoid, -soft_scale * AVOID_PAIR_WEIGHT_SCALE),
             (&student.forced_avoid, -FORCED_PAIR_WEIGHT),
         ] {
             add_pair_weights(&mut pair_weight_sum, &number_to_idx, a, ids, weight);
         }
     }
 
-    let mut pair_edges = vec![Vec::<(u16, f32)>::new(); total_solver_students];
+    let mut pair_edges = vec![Vec::<(u16, f64)>::new(); total_solver_students];
     for ((a, b), weight) in pair_weight_sum {
-        if weight.abs() > f32::EPSILON {
+        if weight.abs() > f64::EPSILON {
             pair_edges[a].push((b as u16, weight));
         }
     }
@@ -172,8 +173,11 @@ pub fn find_best_seating_with_blocked(
     // is used. Different seeds will cause different internal RNG decisions
     // inside the solver and therefore different seating outputs.
     let mut ilsa = ILSA::new(&problem, config.seed);
+    // sekigae3 stops early when its convergence criterion is met. Give it the
+    // largest possible iteration ceiling when the UI budget is 0 so that the
+    // convergence check, rather than an arbitrary iteration limit, ends the run.
     let budget = if config.budget == 0 {
-        total_solver_students.max(1)
+        usize::MAX
     } else {
         config.budget
     };

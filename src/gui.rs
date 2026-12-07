@@ -230,14 +230,24 @@ struct StudentProfile {
     targets: Vec<usize>,
     #[serde(default)]
     forced_targets: Vec<usize>,
-    #[serde(default)]
+    #[serde(default, skip_serializing)]
     close_to: Vec<u16>,
-    #[serde(default)]
+    #[serde(default, skip_serializing)]
     forced_close_to: Vec<u16>,
-    #[serde(default)]
+    #[serde(default, skip_serializing)]
     avoid: Vec<u16>,
-    #[serde(default)]
+    #[serde(default, skip_serializing)]
     forced_avoid: Vec<u16>,
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+struct SeatStudentProfile {
+    last_name: String,
+    first_name: String,
+    last_kana: String,
+    first_kana: String,
+    #[serde(default)]
+    tags: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -251,7 +261,7 @@ struct SeatsJsonDocument {
     date: String,
     layout: SeatsLayout,
     seats: Vec<Vec<Option<u16>>>,
-    students: BTreeMap<u16, StudentProfile>,
+    students: BTreeMap<u16, SeatStudentProfile>,
     tags: BTreeMap<String, TagDefinition>,
 }
 

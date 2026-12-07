@@ -2,8 +2,8 @@ use super::*;
 use eframe::egui::CollapsingHeader;
 use std::path::Path;
 use typst::foundations::{Bytes, Dict, IntoValue};
-use typst::layout::PagedDocument;
 use typst_as_lib::TypstEngine;
+use typst_layout::PagedDocument;
 
 impl SekigaeApp {
     pub(super) fn render_export_panel(&mut self, ui: &mut egui::Ui) {
@@ -43,8 +43,7 @@ impl SekigaeApp {
             let (pick_pdf, export_pdf) =
                 Self::path_action_row(ui, "PDF 出力先", "参照", "出力", &mut self.pdf_output_path);
             if pick_pdf {
-                if Self::pick_output_path(&mut self.pdf_output_path, "PDF", &["pdf"], "seats.pdf")
-                {
+                if Self::pick_output_path(&mut self.pdf_output_path, "PDF", &["pdf"], "seats.pdf") {
                     self.generate_document_outputs();
                     return;
                 }
@@ -58,8 +57,7 @@ impl SekigaeApp {
             let (pick_png, export_png) =
                 Self::path_action_row(ui, "PNG 出力先", "参照", "出力", &mut self.png_output_path);
             if pick_png {
-                if Self::pick_output_path(&mut self.png_output_path, "PNG", &["png"], "seats.png")
-                {
+                if Self::pick_output_path(&mut self.png_output_path, "PNG", &["png"], "seats.png") {
                     self.generate_document_outputs();
                     return;
                 }
@@ -73,8 +71,7 @@ impl SekigaeApp {
             let (pick_svg, export_svg) =
                 Self::path_action_row(ui, "SVG 出力先", "参照", "出力", &mut self.svg_output_path);
             if pick_svg {
-                if Self::pick_output_path(&mut self.svg_output_path, "SVG", &["svg"], "seats.svg")
-                {
+                if Self::pick_output_path(&mut self.svg_output_path, "SVG", &["svg"], "seats.svg") {
                     self.generate_document_outputs();
                     return;
                 }
@@ -93,8 +90,12 @@ impl SekigaeApp {
             let (browse_seats, export_seats) =
                 Self::path_action_row(ui, "座席データ", "参照", "出力", &mut self.seats_json_path);
             if browse_seats {
-                if Self::pick_output_path(&mut self.seats_json_path, "JSON", &["json"], "seats.json")
-                {
+                if Self::pick_output_path(
+                    &mut self.seats_json_path,
+                    "JSON",
+                    &["json"],
+                    "seats.json",
+                ) {
                     self.export_seats_json();
                     return;
                 }
@@ -152,7 +153,7 @@ impl SekigaeApp {
                 cols: self.cols,
             },
             seats,
-            students: self.build_students_map(),
+            students: self.build_seat_students_map(),
             tags: self.build_tags_map(),
         })
     }
@@ -258,14 +259,18 @@ impl SekigaeApp {
         ppi: u16,
     ) -> Result<(), String> {
         Self::ensure_parent_dir(output_path, "PNG")?;
-        let scale = f32::from(ppi) / 72.0;
+        let pixel_per_pt = f64::from(ppi) / 72.0;
 
-        for (i, page) in document.pages.iter().enumerate() {
-            let pixmap = typst_render::render(page, scale);
+        let options = typst_render::RenderOptions {
+            pixel_per_pt: typst::utils::Scalar::new(pixel_per_pt),
+            ..Default::default()
+        };
+        for (i, page) in document.pages().iter().enumerate() {
+            let pixmap = typst_render::render(page, &options);
             let png = pixmap
                 .encode_png()
                 .map_err(|err| format!("PNG エンコードに失敗しました (page {}): {}", i + 1, err))?;
-            Self::write_page_output(output_path, document.pages.len(), i, "png", png)?;
+            Self::write_page_output(output_path, document.pages().len(), i, "png", png)?;
         }
 
         Ok(())
@@ -276,14 +281,15 @@ impl SekigaeApp {
         output_path: &Path,
     ) -> Result<(), String> {
         Self::ensure_parent_dir(output_path, "SVG")?;
+        let options = typst_svg::SvgOptions::default();
 
-        for (i, page) in document.pages.iter().enumerate() {
+        for (i, page) in document.pages().iter().enumerate() {
             Self::write_page_output(
                 output_path,
-                document.pages.len(),
+                document.pages().len(),
                 i,
                 "svg",
-                typst_svg::svg(page),
+                typst_svg::svg(page, &options),
             )?;
         }
 
@@ -388,7 +394,7 @@ mod tests {
     fn embedded_typst_template_compiles() {
         let students = BTreeMap::from([(
             1,
-            StudentProfile {
+            SeatStudentProfile {
                 last_name: "山田".to_string(),
                 first_name: "太郎".to_string(),
                 last_kana: "ヤマダ".to_string(),
@@ -408,5 +414,55 @@ mod tests {
         let compiled = SekigaeApp::compile_typst_document(&document, true, false)
             .expect("embedded Typst template should compile");
         assert_eq!(compiled.pages.len(), 1);
+    }
+
+    #[test]
+    fn seats_json_students_excludes_preferences() {
+        let mut app = SekigaeApp::initial_state();
+        app.students[0] = StudentForm {
+            id: Some(1),
+            last_name: "A".to_string(),
+            first_name: "B".to_string(),
+            close_to: vec![2],
+            forced_close_to: vec![3],
+            avoid: vec![4],
+            forced_avoid: vec![5],
+            ..Default::default()
+        };
+        app.result = Some(SeatingResult {
+            layout: vec![Some(0); app.seat_count()],
+            cost: 0.0,
+        });
+
+        let document = app.build_seats_json_document().expect("document");
+        let json = serde_json::to_string(&document).expect("json");
+
+        assert!(!json.contains("close_to"));
+        assert!(!json.contains("forced_close_to"));
+        assert!(!json.contains("avoid"));
+        assert!(!json.contains("forced_avoid"));
+    }
+
+    #[test]
+    fn students_json_excludes_relation_preferences() {
+        let mut app = SekigaeApp::initial_state();
+        app.students[0] = StudentForm {
+            id: Some(1),
+            last_name: "A".to_string(),
+            first_name: "B".to_string(),
+            close_to: vec![2],
+            forced_close_to: vec![3],
+            avoid: vec![4],
+            forced_avoid: vec![5],
+            ..Default::default()
+        };
+
+        let document = app.build_students_json_document();
+        let json = serde_json::to_string(&document).expect("json");
+
+        assert!(!json.contains("close_to"));
+        assert!(!json.contains("forced_close_to"));
+        assert!(!json.contains("avoid"));
+        assert!(!json.contains("forced_avoid"));
     }
 }
