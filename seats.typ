@@ -65,7 +65,7 @@
     text(size: 14pt)[#s.last_name],
     [
       #s.first_name 
-      #if s.first_kana != none {
+      #if s.first_kana != none and s.first_kana != "" {
         " (" + s.first_kana + ")"
       } else { " " }
     ]
